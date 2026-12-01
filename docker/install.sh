@@ -22,19 +22,22 @@ add_test_framework()
 
 # to speed up linking : -fuse-ld=mold
 apt-get update -y
-apt-get install --yes --no-install-recommends ca-certificates cmake curl mold
+apt-get install --yes --no-install-recommends ca-certificates cmake curl git mold
 
-# Install the newest GoogleTest release, which holds GoogleMock. GitHub
-# redirects releases/latest to the newest release's tag, which is resolved
-# here at build time so a rebuild picks up the next release by itself.
-readonly GTEST_LATEST_URL=$(curl --silent --fail --output /dev/null --write-out '%{redirect_url}' \
-  https://github.com/google/googletest/releases/latest)
-readonly GTEST_TAG="${GTEST_LATEST_URL##*/}"
+# Install the newest GoogleTest release, which holds GoogleMock, resolved
+# here at build time so a rebuild picks up the next release by itself. The
+# newest is the highest vX.Y.Z tag, not GitHub's releases/latest, which
+# names whichever release was published last, so a patch to an older line
+# would win. git reads the tags without the API, which rate limits by IP.
+readonly GTEST_TAG=$(git ls-remote --tags --refs https://github.com/google/googletest.git \
+  | sed --quiet 's|.*refs/tags/\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$|\1|p' \
+  | sort --version-sort \
+  | tail -n 1)
 
-# An empty tag means the redirect could not be read or has changed shape,
+# An empty tag means the tags could not be read or have changed shape,
 # not that GoogleTest stopped releasing, so stop rather than install nothing.
 if [ -z "${GTEST_TAG}" ]; then
-  echo 'Found no GoogleTest release tag at github.com/google/googletest' >&2
+  echo 'Found no GoogleTest vX.Y.Z tag at github.com/google/googletest' >&2
   exit 1
 fi
 
